@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quarantine Line</title>
+<meta name="claude:search" content="A top-down zombie outbreak defence game played on a real city map or a generated town. You place snipers, machine-gun turrets, mortars, garrisons and fenced safe zones, call in gunships and airstrikes, and try to save as many civilians as possible. Real-time strategy, tower defence, horde survival.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a field commander's tablet at dusk: terse, urgent, never cute.
+IDEA: the city as a live situation map: civilians as pale dots, the infection as spreading lime, your forces in signal teal, failures marked with red flags.
+PICTURE: the full-bleed map itself, real streets from OpenStreetMap or a generated town.
+COLOUR and TYPE: charcoal slate field, teal for friendly, lime for infected, red for alerts, gold for funds; Black Ops One stencil for the name, Barlow Semi Condensed for every readout.
+LAYOUT: map fills the screen; status strip on top, build bar at the bottom, minimap and unit panel at the edges; stacked and scrollable below 600px.
+*/
+:root{color-scheme:dark;--bg:#0e1113;--panel:rgba(14,19,21,.88);--line:rgba(255,255,255,.09);--ink:#eef1ee;--dim:#9aa6a6;--ally:#3fd0e0;--zed:#a8cc38;--alert:#ff4d3d;--gold:#f2c14e;--civ:#eee8d8}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.hud{position:fixed;z-index:5;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.cond{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif}
+#top{top:8px;left:8px;right:8px;border-radius:10px;display:flex;align-items:center;gap:14px;padding:6px 10px;flex-wrap:wrap}
+#top .where{display:flex;flex-direction:column;line-height:1.1;max-width:24ch}
+#top .where b{font:600 15px "Barlow Semi Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .where span{font-size:13px;color:var(--dim)}
+.pop{flex:1 1 260px;display:flex;flex-direction:column;gap:3px}
+.popbar{display:flex;height:9px;border-radius:5px;overflow:hidden;background:#1b2124}
+.popbar i{display:block;height:100%;transition:width .3s}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font:500 13px "Barlow Semi Condensed",sans-serif;color:var(--dim)}
+.legend b{color:var(--ink);font-weight:700}
+.sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+.cash{font:700 22px "Barlow Semi Condensed",sans-serif;color:var(--gold);white-space:nowrap}
+.cash small{font-size:13px;color:var(--dim);font-weight:500}
+#hTime{font:600 15px "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.speed{display:flex;gap:2px}
+.speed button,.sq{min-width:40px;min-height:36px;border:1px solid var(--line);background:#182024;border-radius:6px;cursor:pointer;font:600 14px "Barlow Semi Condensed",sans-serif}
+.speed button[aria-pressed=true]{background:var(--ally);color:#062226;border-color:var(--ally)}
+#go{min-height:40px;padding:0 16px;border:0;border-radius:8px;background:var(--alert);color:#fff;font:700 16px "Barlow Semi Condensed",sans-serif;cursor:pointer;white-space:nowrap}
+#go:hover{filter:brightness(1.1)}
+#log{top:78px;left:8px;width:min(330px,calc(100% - 16px));border-radius:10px;padding:6px 10px;font:500 14px/1.3 "Barlow Semi Condensed",sans-serif;pointer-events:none}
+#log:empty{display:none}
+#log p{margin:3px 0;color:var(--ink)}#log p.bad{color:#ffb4aa}#log time{color:var(--dim);margin-right:6px}
+#build{bottom:8px;left:8px;right:200px;border-radius:12px;padding:6px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}
+.unit{flex:0 0 auto;width:104px;min-height:62px;border:1px solid var(--line);background:#151c1f;border-radius:8px;padding:5px 7px;text-align:left;cursor:pointer;position:relative;overflow:hidden}
+.unit .n{display:block;font:600 15px/1.1 "Barlow Semi Condensed",sans-serif}
+.unit .c{font:700 14px "Barlow Semi Condensed",sans-serif;color:var(--gold)}
+.unit kbd{position:absolute;top:4px;right:6px;font:600 12px "Barlow Semi Condensed",sans-serif;color:var(--dim)}
+.unit .cd{position:absolute;left:0;bottom:0;height:3px;background:var(--ally);width:0}
+.unit.air{background:#1a1a22}
+.unit[aria-pressed=true]{border-color:var(--ally);box-shadow:inset 0 0 0 1px var(--ally);background:#123036}
+.unit:disabled{opacity:.45;cursor:not-allowed}
+.unit:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--ally);outline-offset:2px}
+.sep{flex:0 0 1px;background:var(--line);margin:4px 2px}
+#info{position:fixed;z-index:5;left:8px;right:200px;bottom:84px;text-align:center;pointer-events:none;font:600 15px "Barlow Semi Condensed",sans-serif;text-shadow:0 1px 3px #000}
+#info span{background:rgba(0,0,0,.6);padding:4px 10px;border-radius:6px}
+#info span:empty{display:none}
+#mini{bottom:8px;right:8px;width:184px;height:184px;border-radius:10px;padding:0;cursor:pointer;touch-action:none}
+#sel{right:8px;bottom:200px;width:184px;border-radius:10px;padding:10px}
+#sel h3{margin:0 0 2px;font:700 17px "Barlow Semi Condensed",sans-serif}
+#sel p{margin:2px 0;font:500 14px "Barlow Semi Condensed",sans-serif;color:var(--dim)}
+#sel p b{color:var(--ink)}
+#sel .row{display:grid;gap:5px;margin-top:8px}
+#sel button{min-height:36px;border:1px solid var(--line);background:#182024;border-radius:6px;cursor:pointer;font:600 14px "Barlow Semi Condensed",sans-serif}
+#sel button:disabled{opacity:.4;cursor:not-allowed}
+#credit{position:fixed;z-index:4;left:10px;bottom:2px;font-size:11px;color:rgba(255,255,255,.45);pointer-events:none}
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(180deg,rgba(8,10,11,.55),rgba(8,10,11,.85));overflow-y:auto}
+.overlay[hidden]{display:none}
+.card{width:min(940px,100%);max-height:100%;overflow-y:auto;background:rgba(14,19,21,.94);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,30px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(18px,3vw,34px);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.card.menu{grid-template-areas:"intro pick" "howto pick";grid-template-rows:auto 1fr;row-gap:0}
+.intro{grid-area:intro}.howto{grid-area:howto}.pick{grid-area:pick}
+h1{font:400 clamp(34px,5vw,52px)/1.02 "Black Ops One",Impact,sans-serif;margin:0;letter-spacing:.01em;text-wrap:balance}
+h1 em{font-style:normal;color:var(--alert)}
+.lede{color:var(--dim);margin:10px 0 16px;max-width:42ch}
+.how{margin:0;padding:0;list-style:none;display:grid;gap:7px;font-size:15px}
+.how li{padding-left:14px;position:relative}.how li::before{content:"";position:absolute;left:0;top:.55em;width:6px;height:6px;border-radius:2px;background:var(--ally)}
+.how b{font-weight:600}
+.keys{margin-top:14px;font:500 14px "Barlow Semi Condensed",sans-serif;color:var(--dim)}
+label.h{display:block;font:600 14px "Barlow Semi Condensed",sans-serif;color:var(--dim);margin:0 0 5px}
+.srch{display:flex;gap:6px}
+.srch input{flex:1;min-height:44px;font-size:16px;padding:0 12px;border-radius:8px;border:1px solid #33403f;background:#0b0f10;color:var(--ink)}
+.btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #33403f;background:#182024;cursor:pointer;font:600 15px "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.btn:hover{border-color:var(--ally)}
+.btn.primary{background:var(--alert);border-color:var(--alert);color:#fff;font-size:18px;width:100%;min-height:52px}
+.btn.primary:disabled{background:#3a2a28;border-color:#3a2a28;color:#a99;cursor:wait}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.chips button{min-height:36px;padding:0 10px;border-radius:18px;border:1px solid #33403f;background:transparent;cursor:pointer;font:500 14px "Barlow Semi Condensed",sans-serif}
+.chips button:hover{border-color:var(--ally)}
+#results{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+#results button{width:100%;text-align:left;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#121819;cursor:pointer;font-size:14px}
+#results button:hover{border-color:var(--ally)}
+.seg{display:flex;border:1px solid #33403f;border-radius:8px;overflow:hidden}
+.seg button{flex:1;min-height:40px;border:0;background:transparent;cursor:pointer;font:600 14px "Barlow Semi Condensed",sans-serif;color:var(--dim)}
+.seg button[aria-pressed=true]{background:#20343a;color:var(--ink)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+#status{min-height:1.4em;margin:10px 0;font:500 14px "Barlow Semi Condensed",sans-serif;color:var(--dim)}
+#status.err{color:#ffb4aa}
+.chosen{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font:600 16px "Barlow Semi Condensed",sans-serif}
+.chosen span{color:var(--dim);font-weight:500}
+.fine{font-size:12px;color:var(--dim);margin:10px 0 0}
+.fine a{color:var(--dim)}
+#end .card{grid-template-columns:1fr;max-width:560px;text-align:center}
+#end .pct{font:700 clamp(56px,12vw,96px)/1 "Barlow Semi Condensed",sans-serif;color:var(--ally)}
+#end .stars{font-size:30px;letter-spacing:6px;color:var(--gold)}
+#end .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+#end .grid div{background:#121819;border-radius:8px;padding:8px 4px;font:500 13px "Barlow Semi Condensed",sans-serif;color:var(--dim)}
+#end .grid b{display:block;font-size:22px;color:var(--ink)}
+#end .card{gap:6px}
+#end .lede{margin:4px auto 6px}
+#eBest:empty{display:none}
+#end .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+#end .btns .btn{min-width:170px}
+#err{position:fixed;z-index:50;left:50%;top:12px;transform:translateX(-50%);max-width:90%;background:#5a1712;color:#fff;padding:8px 12px;border-radius:8px;font:500 14px sans-serif}
+#err:empty{display:none}
+@media (max-width:760px){
+  .card{grid-template-columns:1fr}
+  .card.menu{grid-template-areas:"intro" "pick" "howto";grid-template-rows:auto;row-gap:18px}
+  .lede{margin-bottom:0}
+  #build{right:8px;bottom:8px}
+  #mini{width:120px;height:120px;bottom:86px}
+  #sel{bottom:214px;width:170px}
+  #info{right:8px}
+  #top{gap:8px}
+  .legend{font-size:12px;gap:8px}
+}
+@media (max-width:600px){
+  #top{gap:6px 8px;padding:6px 8px}
+  #top .where{display:none}
+  .pop{flex-basis:100%}
+  .cash{font-size:19px}.cash small{display:none}
+  #hTimeL{display:none}
+  #hTimeV::before{content:"Evac ";color:var(--dim);font-weight:500}
+  #hTime{font-size:14px}
+  #go{min-height:34px;padding:0 10px;font-size:14px}
+  .speed button,.sq{min-width:32px;min-height:34px;font-size:13px;padding:0 6px}
+  #mute{display:none}
+  .unit{width:88px;min-height:56px}
+  #mini{width:104px;height:104px;bottom:80px}
+  #sel{bottom:192px;width:136px;padding:8px}
+  #info{bottom:80px;right:120px;font-size:13px}
+  #log{top:auto;bottom:192px;width:calc(100% - 162px);font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){.popbar i{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="City map"></canvas>
+
+<header id="top" class="hud" hidden>
+  <div class="where"><b id="hName">—</b><span id="hPhase">Preparation</span></div>
+  <div class="pop">
+    <div class="popbar" aria-hidden="true"><i id="bSafe" style="background:var(--ally)"></i><i id="bFree" style="background:var(--civ)"></i><i id="bInf" style="background:var(--zed)"></i><i id="bDead" style="background:#6b2a24"></i></div>
+    <div class="legend"><span><i class="sw" style="background:var(--ally)"></i>Sheltered <b id="nSafe">0</b></span><span><i class="sw" style="background:var(--civ)"></i>On the streets <b id="nFree">0</b></span><span><i class="sw" style="background:var(--zed)"></i>Zombies <b id="nZed">0</b></span><span><i class="sw" style="background:#6b2a24"></i>Lost <b id="nLost">0</b></span></div>
+  </div>
+  <div class="cash"><small>Funds </small>$<span id="hMoney">0</span></div>
+  <div id="hTime" title="Time until the evacuation convoys arrive"><span id="hTimeL"></span><span id="hTimeV">Not started</span></div>
+  <button id="go" type="button">Start outbreak</button>
+  <div class="speed" role="group" aria-label="Game speed">
+    <button type="button" data-speed="0" aria-pressed="false" title="Pause (Space)">II</button>
+    <button type="button" data-speed="1" aria-pressed="true">1×</button>
+    <button type="button" data-speed="2" aria-pressed="false">2×</button>
+    <button type="button" data-speed="3" aria-pressed="false">3×</button>
+  </div>
+  <button id="mute" class="sq" type="button" title="Sound (M)">Sound</button>
+  <button id="quit" class="sq" type="button" title="Back to the menu">Menu</button>
+</header>
+<aside id="log" class="hud" aria-live="polite" hidden></aside>
+<div id="info"><span id="infoTxt"></span></div>
+<nav id="build" class="hud" aria-label="Build" hidden></nav>
+<canvas id="mini" class="hud" width="184" height="184" aria-label="Minimap" hidden></canvas>
+<section id="sel" class="hud" hidden>
+  <h3 id="sName"></h3>
+  <p id="sHp"></p>
+  <p id="sExtra"></p>
+  <div class="row">
+    <button id="sUp" type="button"></button>
+    <button id="sRep" type="button"></button>
+    <button id="sSell" type="button"></button>
+  </div>
+</section>
+<div id="credit">Map data © OpenStreetMap contributors</div>
+
+<div id="menu" class="overlay">
+  <div class="card menu">
+    <div class="intro">
+      <h1>Quarantine <em>Line</em></h1>
+      <p class="lede">An outbreak is about to tear through a real city. Command the defence and get as many people as you can to safety.</p>
+    </div>
+    <div class="howto">
+      <ul class="how">
+        <li><b>Prepare.</b> You know where patient zero is. Spend your funds on defences, then start the outbreak.</li>
+        <li><b>Shelter people.</b> Safe zones and garrisoned buildings take civilians in. Nearby people head there; the rest run when they see zombies.</li>
+        <li><b>Hold the line.</b> Every bitten civilian becomes a zombie. New outbreaks and brutes appear; red flags mark where you're failing.</li>
+        <li><b>Call the air.</b> Gunships fire only at zombies. Airstrikes and mortars kill anyone in the blast.</li>
+        <li><b>Score.</b> The share of civilians alive when the infection is wiped out, or when evacuation arrives.</li>
+      </ul>
+      <p class="keys">Drag or WASD to pan · wheel or pinch to zoom · 1–7 build · right-click or Esc cancels · Space pauses</p>
+    </div>
+    <div class="pick">
+      <label class="h" for="q">Defend any place on Earth</label>
+      <form class="srch" id="srch">
+        <input id="q" type="search" placeholder="City, address or 40.758, -73.985" autocomplete="off">
+        <button class="btn" type="submit">Search</button>
+      </form>
+      <ul id="results"></ul>
+      <div class="chips" id="presets"></div>
+      <div class="chips">
+        <button type="button" id="gen">Random generated town</button>
+        <button type="button" id="geo">Use my location</button>
+      </div>
+      <div class="opts">
+        <div><label class="h">Map size</label><div class="seg" id="size"><button type="button" data-v="400">400 m</button><button type="button" data-v="550" aria-pressed="true">550 m</button><button type="button" data-v="750">750 m</button></div></div>
+        <div><label class="h">Difficulty</label><div class="seg" id="diff"><button type="button" data-v="easy">Easy</button><button type="button" data-v="normal" aria-pressed="true">Normal</button><button type="button" data-v="hard">Hard</button></div></div>
+      </div>
+      <p class="chosen">Map: <span id="chosen">—</span></p>
+      <div id="status" aria-live="polite"></div>
+      <button class="btn primary" id="play" type="button" disabled>Deploy</button>
+      <p class="fine">Real places come from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> and need an internet connection. Busy city centres can take up to a minute to download.</p>
+    </div>
+  </div>
+</div>
+
+<div id="end" class="overlay" hidden>
+  <div class="card">
+    <h1 id="eTitle">Contained</h1>
+    <p class="lede" id="eSub" style="margin-inline:auto"></p>
+    <div class="pct" id="ePct">0%</div>
+    <div class="stars" id="eStars"></div>
+    <div class="grid">
+      <div><b id="eSaved">0</b>saved</div>
+      <div><b id="eInf">0</b>turned</div>
+      <div><b id="eDead">0</b>killed in blasts</div>
+      <div><b id="eKills">0</b>zombies put down</div>
+    </div>
+    <p class="fine" id="eBest"></p>
+    <div class="btns"><button class="btn primary" id="again" type="button">Play this map again</button><button class="btn" id="toMenu" type="button">Change location</button></div>
+  </div>
+</div>
+<div id="err" role="alert"></div>
+
+<script>
+window.onerror = (m, s, l) => { const e = document.getElementById('err'); if (e) e.textContent = 'Something went wrong: ' + m + (l ? ' (line ' + l + ')' : ''); };
+</script>
+<script src="js/map.js"></script>
+<script src="js/world.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/orders.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
