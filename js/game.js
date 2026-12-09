@@ -16,7 +16,7 @@ const AIR = {
   bomber: { name: 'Airstrike', key: '7', cost: 600, cd: 45, desc: 'Carpet-bombs a 90 m strip. Drag to aim. Kills anyone under it.' },
 };
 const ZT = {
-  walker: { hp: 60, spd: 200.0, r: 0.7, bite: 1.0, sdmg: 5, bounty: 3 },
+  walker: { hp: 60, spd: 1.0, r: 0.7, bite: 1.0, sdmg: 5, bounty: 3 },
   runner: { hp: 40, spd: 4.3, r: 0.65, bite: 0.8, sdmg: 4, bounty: 4 },
   brute: { hp: 650, spd: 1.5, r: 1.25, bite: 1.4, sdmg: 40, bounty: 25 },
 };
